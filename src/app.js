@@ -35,7 +35,7 @@
   const tip = $('#tip');
   function showTip(ev, d) {
     tip.replaceChildren();
-    [[`${d.course}`, 'b'], [d.lesson, 'div'], [`${d.date} — ${d.pct.toFixed(0)}% complete (${d.count}/${d.total})`, 'div'],
+    [[`${d.course}`, 'b'], [d.lesson, 'div'], [`${d.date} — ${d.pct.toFixed(0)}% of purpose (${d.count}/${d.total} in course)`, 'div'],
       [d.notes ? `Notes: ${d.notes}` : '', 'div']].forEach(([t, tag]) => {
       if (t) tip.append(el(tag, {}, t), el('br'));
     });
@@ -53,7 +53,7 @@
   function renderPlot(rows) {
     const W = 900, H = 380, m = { l: 48, r: 20, t: 12, b: 34 };
     const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Cumulative progress' });
-    const all = COURSES.map((c) => ({ c, pts: P.series(c, state).map((p) => {
+    const all = COURSES.map((c) => ({ c, pts: P.series(c, state, COURSES).map((p) => {
       const r = rows.find((x) => x.itemId === p.itemId);
       return { ...p, course: r.course, lesson: r.lesson, notes: r.notes };
     }) }));
@@ -75,13 +75,21 @@
     }
 
     all.forEach(({ c, pts }) => {
-      if (!pts.length) return;
       const color = colorOf(c);
       const lineStyle = lineStyleOf(c);
-      let d = `M${x(Date.parse(pts[0].date) - DAY)},${y(0)}`;
-      let prev = 0;
-      pts.forEach((p) => { const px = x(Date.parse(p.date)); d += `H${px}V${y(p.pct)}`; prev = p.pct; });
-      d += `H${x(Math.max(t1 - DAY, Date.parse(pts[pts.length - 1].date)))}`;
+      const position = P.purposePosition(c, COURSES);
+      const baselineEnd = pts.length
+        ? x(Date.parse(pts[pts.length - 1].date))
+        : m.l;
+      let d = `M${m.l},${y(position.offset)}H${baselineEnd}`;
+      svg.append(svgEl('path', {
+        d, fill: 'none', stroke: color, 'stroke-width': 1,
+        'stroke-opacity': 0.25,
+        ...(lineStyle.dash ? { 'stroke-dasharray': lineStyle.dash } : {}),
+      }));
+      if (!pts.length) return;
+      d = `M${x(Date.parse(pts[0].date) - DAY)},${y(position.offset)}`;
+      pts.forEach((p) => { const px = x(Date.parse(p.date)); d += `H${px}V${y(p.pct)}`; });
       svg.append(svgEl('path', {
         d, fill: 'none', stroke: color, 'stroke-width': 2,
         ...(lineStyle.dash ? { 'stroke-dasharray': lineStyle.dash } : {}),

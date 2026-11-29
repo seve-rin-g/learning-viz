@@ -42,6 +42,21 @@ test('series is cumulative percentage by date', () => {
   assert.deepStrictEqual(out.map((p) => [p.itemId, p.pct]), [['a', 25], ['b', 50]]);
 });
 
+test('series uses course offsets and purpose-sized totals', () => {
+  const courses = [
+    { id: 'first', purpose: 'P', items: [{ id: 'a' }, { id: 'b' }] },
+    { id: 'second', purpose: 'P', items: [{ id: 'c' }, { id: 'd' }] },
+  ];
+  let s = P.setDone({}, 'a', true, '2026-01-03');
+  s = P.setDone(s, 'c', true, '2026-01-04');
+
+  const first = P.series(courses[0], s, courses);
+  const second = P.series(courses[1], s, courses);
+  assert.deepStrictEqual(first.map((p) => p.pct), [25]);
+  assert.deepStrictEqual(second.map((p) => p.pct), [75]);
+  assert.strictEqual(P.purposePosition(courses[1], courses).offset, 50);
+});
+
 test('logRows are newest first', () => {
   let s = P.setDone({}, 'a', true, '2026-01-03');
   s = P.setDone(s, 'c', true, '2026-01-09');
